@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-T4Y0lagglKAauSg+mcUz2UyPMT/COg/oa86cAPr0PRM=' blob:; connect-src 'self'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#211a26">
+<title>Pocket Stage</title>
+<link rel="icon" href="data:,">
+<style id="skin">
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;color:#f8f0ec;font:15px/1.8 -apple-system,BlinkMacSystemFont,'Yu Gothic UI',sans-serif;-webkit-font-smoothing:antialiased;background:#211a26}
+body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 52% 44%,#422735 0%,#291d2d 44%,#1c1721 90%);padding:max(30px,env(safe-area-inset-top)) 23px max(30px,env(safe-area-inset-bottom))}
+main{max-width:416px;width:100%;text-align:center}
+svg{width:66px;height:74px}small{font:12px Georgia,serif;display:block;color:#ebc8ac;letter-spacing:.32em;margin:16px 0 28px}h1{font:500 23px/1.6 'Hiragino Mincho ProN','Yu Mincho',serif;margin:0 0 10px}p{color:#d4bdc5;font-size:14px;word-break:normal;margin:0 auto 18px;max-width:345px}
+input,button{width:100%;min-height:48px;font:inherit;font-size:16px;border:1px solid #b8909266;border-radius:10px;padding:11px 14px}
+input{color:#fff;background:#1d152199;margin:10px 0;outline-offset:3px}button{font-weight:600;color:#381d2b;cursor:pointer;background:#f2d6cf;margin-top:5px}button:active{filter:brightness(.89)}#meter{height:2px;margin:18px auto;background:#e7c0a91d;max-width:170px;overflow:hidden}
+#meter:before{content:'';display:block;width:55%;height:2px;background:linear-gradient(90deg,transparent,#eec0a4,transparent);animation:shine 1.4s infinite ease-in-out}
+@keyframes shine{from{transform:translateX(-110%)}to{transform:translateX(210%)}}@media(prefers-reduced-motion:reduce){#meter:before{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<svg viewBox="0 0 72 80" fill="none" stroke="#efc6a3" stroke-width="1.45" aria-hidden="true">
+<path d="M36 3 66 21V56L36 76 6 56V21Z" stroke-opacity=".35"/><path d="M36 9 61 24V53L36 69 11 53V24Z" stroke-opacity=".68"/>
+<rect x="23" y="34" width="26" height="20" rx="4"/><path d="M28 34v-5a8 8 0 0 1 16 0v5m-8 9v5"/><circle cx="36" cy="42" r="1.6" fill="#e9c4a2"/>
+</svg><small>POCKET STAGE</small>
+<div aria-live="polite"><h1 id="headline">作品を開いています</h1><p id="message"></p></div>
+<div id="meter"></div>
+<form hidden autocomplete="off"><input type="password" aria-label="鍵付きのURL" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="鍵付きのURLを貼り付ける"><button type="submit">開く</button></form>
+<button id="reload" hidden>再読み込み</button><noscript>SafariのJavaScriptを有効にして開いてください。</noscript>
+</main>
+<script>(()=>{
+'use strict'
+const paths=[["882246a0cd1c01a84e8acf4f.bin",522866],["f23749578f61d74290e3aee9.bin",6538908],["5515742d9c279ac9c9dd4cb1.bin",3979155],["adcf9914e143d7991ad39148.bin",8709609],["527dae7f9e4a356a49cab49b.bin",5293217]]
+const el=s=>document.querySelector(s),form=el('form'),input=el('input')
+const enc=new TextEncoder(),decode=new TextDecoder()
+const parse=raw=>{
+ const t=String(raw).trim(),f=t.includes('#')?t.slice(t.lastIndexOf('#')+1):t
+ const match=/^(?:k=)?([A-Za-z0-9_-]{43})$/.exec(f)
+ return match?match[1]:null
+}
+const info=(title,message,mode)=>{
+ el('#headline').textContent=title;el('#message').textContent=message
+ form.hidden=mode!=='input';el('#reload').hidden=mode!=='retry'
+ el('#meter').hidden=mode!=='load'
+}
+el('#reload').onclick=()=>location.reload()
+form.onsubmit=e=>{
+ e.preventDefault()
+ const key=parse(input.value);input.value=''
+ if(!key){info('リンクを確認してください','末尾の鍵を含むURLを貼り付けてください。','input');return}
+ if(parse(location.hash)===key){location.reload();return}
+ location.replace('#k='+key)
+}
+window.addEventListener('hashchange',()=>location.reload())
+const start=async()=>{
+ if(window.top!==window.self){info('Safariで開いてください','ブラウザで元のURLを直接開いてください。','');return}
+ if(!isSecureContext||!crypto.subtle){info('安全な接続が必要です','HTTPSで始まる元のリンクをSafariで開いてください。','');return}
+ const fragment=parse(location.hash)
+ if(!fragment){info('鍵付きのリンクが必要です','受け取ったリンクを最後までコピーし、ここに貼り付けてください。','input');return}
+ const raw=Uint8Array.from(atob(fragment.replace(/-/g,'+').replace(/_/g,'/')+'='),s=>s.charCodeAt(0))
+ const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);raw.fill(0)
+ const cached=new Map()
+ async function loadBytes(slot,progress){
+   if(cached.has(slot)){progress?.(1);return cached.get(slot)}
+   const [name,length]=paths[slot]
+   const controller=new AbortController(),alarm=setTimeout(()=>controller.abort(),90000)
+   let bytes
+   try{
+     const r=await fetch('./'+name,{credentials:'omit',referrerPolicy:'no-referrer',mode:'same-origin',redirect:'error',signal:controller.signal})
+     if(!r.ok)throw Error('fetch')
+     if(progress&&r.body?.getReader){
+       const reader=r.body.getReader()
+       let i=0;bytes=new Uint8Array(length)
+       while(true){
+          const row=await reader.read()
+          if(row.done)break
+          bytes.set(row.value,i);i+=row.value.length;progress(i/length)
+       }
+       if(i!==length)throw Error('incomplete')
+     }else bytes=new Uint8Array(await r.arrayBuffer())
+     if(bytes.byteLength!==length)throw Error('length')
+   }finally{clearTimeout(alarm)}
+   if(slot===1||slot===2)cached.set(slot,bytes)
+   return bytes
+ }
+ async function obtain(slot,progress){
+   const bytes=await loadBytes(slot,progress)
+   const settings={name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:enc.encode('pocket-stage/1/'+slot),tagLength:128}
+   const plain=await crypto.subtle.decrypt(settings,key,bytes.subarray(12))
+   if(slot===3||slot===4)return new Blob([plain],{type:'video/mp4'})
+   if(slot===0)return JSON.parse(decode.decode(plain))
+   const stream=new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))
+   return await new Response(stream).json()
+ }
+ let pack
+ try{pack=await obtain(0)}catch(e){
+   if(e?.name==='OperationError')info('鍵が一致しません','届いたURLをもう一度、末尾までコピーしてください。','input')
+   else info('読み込めませんでした','通信状態を確認してもう一度お試しください。','retry')
+   return
+ }
+ const js=URL.createObjectURL(new Blob([pack.script],{type:'text/javascript'}))
+ document.title=pack.title;el('#skin').textContent=pack.css;document.body.innerHTML=pack.body
+ window.loadPocket=obtain
+ const script=document.createElement('script');script.src=js
+ script.onload=()=>URL.revokeObjectURL(js)
+ script.onerror=()=>{URL.revokeObjectURL(js);el('#loadmsg').textContent='再生画面を開けませんでした。Safariでページを再読み込みしてください。'}
+ document.body.append(script)
+}
+start().catch(()=>{if(el('#headline'))info('準備ができませんでした','Safariでページを再読み込みしてください。','retry')})
+})()</script>
+</body>
+</html>
