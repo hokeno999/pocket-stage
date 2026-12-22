@@ -25,7 +25,7 @@ button{border-radius:20px;border:1px solid #e3b8a9a0;cursor:pointer;background:n
 <script>
 (async()=>{
  'use strict'
- const $=k=>document.getElementById(k), files=[["ac07220d91606be2fc269193.bin",23106072]],enc=new TextEncoder()
+ const $=k=>document.getElementById(k), files=[["1ab5eec98f3361aff8c3e19c.bin",24831698]],enc=new TextEncoder()
  const stop=(msg,note,retry=false)=>{$('msg').textContent=msg;$('sub').textContent=note;$('track').hidden=true;$('again').hidden=!retry}
  const raw=new URLSearchParams(location.hash.slice(1)).get('k')
  if(!raw||!/^[\w-]{43}$/.test(raw)){stop('閲覧用のリンクが必要です','受け取ったURLを、末尾の文字まですべて含めて開いてください。');return}
