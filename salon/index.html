@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'self' blob: data:; img-src blob: data:; media-src data: blob:; worker-src blob:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#211821"><meta name="robots" content="noindex,nofollow,noarchive">
+<title>Private screening</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 47% 20%,#4a3240,transparent 70%),#211821;color:#f4e7d6;font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
+main{padding:24px;text-align:center;max-width:370px}
+svg{width:46px;fill:none;stroke-width:1.15;stroke:currentColor;opacity:.8;color:#e8c598}
+small{display:block;font:italic 14px Georgia,serif;letter-spacing:.075em;margin:14px auto 26px;color:#e8c598}
+h1{font-size:18px;letter-spacing:.12em;font-weight:500}
+p,button{font:13px/1.8 system-ui,sans-serif;color:#e4d4c9}p{font-variant-numeric:tabular-nums}
+#track{height:2px;width:212px;max-width:100%;background:#eed1c030;margin:24px auto 10px}#bar{height:100%;width:0;background:#ebc49d;transition:width .25s}
+button{border-radius:20px;border:1px solid #e3b8a9a0;cursor:pointer;background:none;padding:6px 18px}
+</style></head>
+<body><main>
+<svg viewBox="0 0 60 62" aria-hidden="true"><ellipse cx="30" cy="39" rx="27" ry="6"/><ellipse cx="30" cy="40" rx="21" ry="3"/><path d="M23 26 Q23 20 30 10 Q37 20 37 26 A7 7 0 1 1 23 26Z M30 2V6 M30 49V56 M12 14V19 M46 22V28"/></svg>
+<small>Private screening</small>
+<h1 id="msg">ページを開いています</h1><div id="track"><div id="bar"></div></div>
+<p id="sub">少しお待ちください。</p>
+<button id="again" hidden onclick="location.reload()">再読み込み</button>
+<noscript>JavaScriptを有効にしてください。</noscript>
+</main>
+<script>
+(async()=>{
+ 'use strict'
+ const $=k=>document.getElementById(k), files=[["2a610202a8ac64e33b942d4d.bin",2721384]],enc=new TextEncoder()
+ const stop=(msg,note,retry=false)=>{$('msg').textContent=msg;$('sub').textContent=note;$('track').hidden=true;$('again').hidden=!retry}
+ const raw=new URLSearchParams(location.hash.slice(1)).get('k')
+ if(!raw||!/^[\w-]{43}$/.test(raw)){stop('閲覧用のリンクが必要です','受け取ったURLを、末尾の文字まですべて含めて開いてください。');return}
+ if(!window.crypto?.subtle||!window.DecompressionStream){stop('ブラウザの更新が必要です','新しいバージョンのChromeで開いてください。');return}
+ let key,step=0
+ async function openFile(slot,progress=false){
+    const file=files[slot]
+    const res=await fetch('./'+file[0],{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'})
+    if(!res.ok)throw Error('load')
+    const stream=res.body.getReader(),bytes=new Uint8Array(file[1]);let total=0
+    while(true){
+      let {value,done}=await stream.read();if(done)break
+      bytes.set(value,total);total+=value.byteLength
+      if(progress){
+        $('bar').style.width=(4+total/file[1]*85)+'%'
+        $('sub').textContent=(total/1000000).toFixed(1)+' / '+(file[1]/1000000).toFixed(1)+' MB'
+      }
+    }
+    if(total!==file[1])throw Error('size')
+    if(progress){step=1;$('msg').textContent='作品を準備しています';$('bar').style.width='93%'}
+    return await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:enc.encode('pocket-stage/salon/v1/'+slot),tagLength:128},key,bytes.subarray(12))
+ }
+ try{
+    const code=Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')+'='),a=>a.charCodeAt(0))
+    key=await crypto.subtle.importKey('raw',code,'AES-GCM',false,['decrypt'])
+    code.fill(0)
+    $('msg').textContent='データを読み込んでいます'
+    const packed=await openFile(0,true)
+    step=2
+    const doc=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+    $('bar').style.width='100%';$('sub').textContent='もうまもなくです。'
+    document.open()
+    document.write(doc)
+    document.close()
+ }catch(e){
+    if(step===1)stop('リンクを確認してください','URLの末尾が一致しないか、データが正しく読み込まれませんでした。',true)
+    else stop('読み込みを完了できませんでした','通信状態を確認して、もう一度お試しください。',true)
+ }
+})()
+</script></body></html>
